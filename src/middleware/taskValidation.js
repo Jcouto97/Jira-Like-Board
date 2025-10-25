@@ -1,5 +1,6 @@
 const validateCreateTask = (req, res) => {
   const { title, description, priority, status, assignedTo, createdBy } = req.body;
+  const userIdFromHeader = req.headers['x-user-id'];
   const errors = [];
 
   // Validate title
@@ -34,11 +35,12 @@ const validateCreateTask = (req, res) => {
     }
   }
 
-  // Validate createdBy
-  if (!createdBy) {
-    errors.push('Created by user ID is required');
-  } else if (isNaN(createdBy) || parseInt(createdBy) <= 0) {
-    errors.push('Created by must be a valid user ID');
+  // Validate createdBy (can come from header or body)
+  const effectiveCreatedBy = userIdFromHeader || createdBy;
+  if (!effectiveCreatedBy) {
+    errors.push('User ID is required (provide x-user-id header or createdBy in body)');
+  } else if (isNaN(effectiveCreatedBy) || parseInt(effectiveCreatedBy) <= 0) {
+    errors.push('User ID must be a valid user ID');
   }
 
   // Validate assignedTo (optional)

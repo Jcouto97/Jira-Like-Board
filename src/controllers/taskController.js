@@ -1,11 +1,11 @@
 const TaskService = require('../services/taskService');
-const UserService = require('../services/userService');
 
 class TaskController {
   static async getAllTasks(req, res) {
     try {
       const filters = req.query || {};
-      const tasks = await TaskService.getAllTasks(filters);
+      const userId = req.headers['x-user-id']; // Simple header-based user identification
+      const tasks = await TaskService.getAllTasks(filters, userId);
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
@@ -14,7 +14,8 @@ class TaskController {
         count: tasks.length
       }, null, 2));
     } catch (error) {
-      res.writeHead(500, { 'Content-Type': 'application/json' });
+      const statusCode = error.message.includes('Access denied') ? 403 : 500;
+      res.writeHead(statusCode, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         success: false,
         error: error.message
@@ -25,7 +26,8 @@ class TaskController {
   static async getTaskById(req, res) {
     try {
       const { id } = req.params;
-      const task = await TaskService.getTaskById(id);
+      const userId = req.headers['x-user-id'];
+      const task = await TaskService.getTaskById(id, userId);
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
@@ -33,7 +35,8 @@ class TaskController {
         data: task.toJSON()
       }, null, 2));
     } catch (error) {
-      const statusCode = error.message.includes('not found') ? 404 : 400;
+      const statusCode = error.message.includes('not found') ? 404 :
+                        error.message.includes('Access denied') ? 403 : 400;
       res.writeHead(statusCode, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         success: false,
@@ -44,26 +47,29 @@ class TaskController {
 
   static async createTask(req, res) {
     try {
-      const { title, description, priority, status, assignedTo, createdBy } = req.body;
+      const { title, description, priority, status, assignedTo } = req.body;
+      const createdBy = req.headers['x-user-id'] || req.body.createdBy;
 
-      // Check if the creator is an admin
-      const creator = await UserService.getUserById(createdBy);
-      if (!creator || creator.role !== 'admin') {
-        res.writeHead(401, { 'Content-Type': 'application/json' });
+      if (!createdBy) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           success: false,
-          error: 'Unauthorized. Only admins can create tasks'
+          error: 'User ID is required (provide x-user-id header or createdBy in body)'
         }, null, 2));
         return;
       }
+
+      // Convert string IDs to integers
+      const createdByInt = parseInt(createdBy);
+      const assignedToInt = assignedTo ? parseInt(assignedTo) : createdByInt;
 
       const task = await TaskService.createTask({
         title,
         description,
         priority,
         status,
-        assignedTo
-      }, createdBy);
+        assignedTo: assignedToInt
+      }, createdByInt);
 
       res.writeHead(201, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
@@ -85,8 +91,9 @@ class TaskController {
     try {
       const { id } = req.params;
       const updateData = req.body;
+      const userId = req.headers['x-user-id'];
 
-      const task = await TaskService.updateTask(id, updateData);
+      const task = await TaskService.updateTask(id, updateData, userId);
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
@@ -95,7 +102,9 @@ class TaskController {
         message: 'Task updated successfully'
       }, null, 2));
     } catch (error) {
-      const statusCode = error.message.includes('not found') ? 404 : 400;
+      const statusCode = error.message.includes('not found') ? 404 :
+                        error.message.includes('Access denied') ? 403 :
+                        error.message.includes('Only technicians') ? 401 : 400;
       res.writeHead(statusCode, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         success: false,
@@ -107,7 +116,8 @@ class TaskController {
   static async deleteTask(req, res) {
     try {
       const { id } = req.params;
-      const deletedTask = await TaskService.deleteTask(id);
+      const userId = req.headers['x-user-id'];
+      const deletedTask = await TaskService.deleteTask(id, userId);
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
@@ -116,7 +126,9 @@ class TaskController {
         message: 'Task deleted successfully'
       }, null, 2));
     } catch (error) {
-      const statusCode = error.message.includes('not found') ? 404 : 400;
+      const statusCode = error.message.includes('not found') ? 404 :
+                        error.message.includes('Access denied') ? 403 :
+                        error.message.includes('Only managers') ? 403 : 400;
       res.writeHead(statusCode, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         success: false,

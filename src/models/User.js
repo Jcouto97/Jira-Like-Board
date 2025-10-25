@@ -12,7 +12,7 @@ class User {
   }
 
   static async create(userData) {
-    const { name, email, role = 'user' } = userData;
+    const { name, email, role = 'technician' } = userData;
     
     const result = await query(
       'INSERT INTO users (name, email, role) VALUES (?, ?, ?)',

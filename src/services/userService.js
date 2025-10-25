@@ -16,9 +16,9 @@ class UserService {
     }
 
     // Validate role
-    const validRoles = ['admin', 'user'];
+    const validRoles = ['technician', 'manager'];
     if (role && !validRoles.includes(role)) {
-      throw new Error('Invalid role. Must be either admin or user');
+      throw new Error('Invalid role. Must be either technician or manager');
     }
 
     // Check if email already exists
@@ -31,7 +31,7 @@ class UserService {
     const newUser = await User.create({
       name: name.trim(),
       email: email.toLowerCase().trim(),
-      role: role || 'user'
+      role: role || 'technician'
     });
 
     return newUser;
@@ -83,9 +83,9 @@ class UserService {
 
     // Validate role if provided
     if (updateData.role) {
-      const validRoles = ['admin', 'user'];
+      const validRoles = ['technician', 'manager'];
       if (!validRoles.includes(updateData.role)) {
-        throw new Error('Invalid role. Must be either admin or user');
+        throw new Error('Invalid role. Must be either technician or manager');
       }
     }
 

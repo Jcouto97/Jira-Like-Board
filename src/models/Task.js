@@ -15,11 +15,11 @@ class Task {
 
   static async create(taskData) {
     const { title, description, priority = 'medium', status = 'backlog', createdBy, assignedTo } = taskData;
-    
+
     const result = await query(
-      `INSERT INTO tasks (title, description, priority, status, created_by, assigned_to) 
+      `INSERT INTO tasks (title, description, priority, status, created_by, assigned_to)
        VALUES (?, ?, ?, ?, ?, ?)`,
-      [title, description, priority, status, createdBy, assignedTo]
+      [title, description || null, priority, status, createdBy, assignedTo]
     );
 
     const newTask = await Task.findById(result.rows.insertId);

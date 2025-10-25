@@ -17,8 +17,8 @@ const validateCreateUser = (req, res) => {
     }
   }
 
-  if (role && !['admin', 'user'].includes(role)) {
-    errors.push('Role must be either admin or user');
+  if (role && !['technician', 'manager'].includes(role)) {
+    errors.push('Role must be either technician or manager');
   }
 
   if (errors.length > 0) {
@@ -60,8 +60,8 @@ const validateUpdateUser = (req, res) => {
     }
   }
 
-  if (role !== undefined && !['admin', 'user'].includes(role)) {
-    errors.push('Role must be either admin or user');
+  if (role !== undefined && !['technician', 'manager'].includes(role)) {
+    errors.push('Role must be either technician or manager');
   }
 
   if (errors.length > 0) {
@@ -104,11 +104,11 @@ const validateUserId = (req, res) => {
 const validateUserQueryParams = (req, res) => {
   const { role } = req.query;
 
-  if (role && !['admin', 'user'].includes(role)) {
+  if (role && !['technician', 'manager'].includes(role)) {
     res.writeHead(400, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       success: false,
-      error: 'Role filter must be either admin or user'
+      error: 'Role filter must be either technician or manager'
     }));
     return false;
   }

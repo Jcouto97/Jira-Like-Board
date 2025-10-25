@@ -6,6 +6,7 @@ require('dotenv').config();
 const { testConnection, initializeDatabase } = require('./config/database');
 const { handleUserRoutes } = require('./src/routes/userRoutes');
 const { handleTaskRoutes } = require('./src/routes/taskRoutes');
+const { handleNotificationRoutes } = require('./src/routes/notificationRoutes');
 
 // Configuration
 const PORT = process.env.PORT || 3000;
@@ -68,6 +69,12 @@ const requestHandler = async (req, res) => {
     if (!routeHandled) {
       handleNotFound(req, res);
     }
+  } else if (path.startsWith('/notifications')) {
+    // Handle notification routes
+    const routeHandled = await handleNotificationRoutes(req, res, method, path, parsedUrl);
+    if (!routeHandled) {
+      handleNotFound(req, res);
+    }
   } else {
     handleNotFound(req, res);
   }
@@ -109,9 +116,16 @@ const startServer = async () => {
       console.log('Task endpoints:');
       console.log('  GET    /tasks       - Get all tasks (with filters)');
       console.log('  GET    /tasks/:id   - Get task by ID');
-      console.log('  POST   /tasks       - Create new task (admin only)');
+      console.log('  POST   /tasks       - Create new task (technician only)');
       console.log('  PATCH  /tasks/:id   - Update task');
-      console.log('  DELETE /tasks/:id   - Delete task');
+      console.log('  DELETE /tasks/:id   - Delete task (manager only)');
+      console.log('Notification endpoints:');
+      console.log('  GET    /notifications       - Get all notifications (with filters)');
+      console.log('  GET    /notifications/:id   - Get notification by ID');
+      console.log('  POST   /notifications       - Create new notification');
+      console.log('  PATCH  /notifications/:id   - Update notification');
+      console.log('  DELETE /notifications/:id   - Delete notification');
+      console.log('  PATCH  /notifications/:id/read - Mark notification as read');
     });
   } catch (error) {
     console.error('Failed to start server:', error.message);
