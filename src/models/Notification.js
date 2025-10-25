@@ -101,13 +101,13 @@ class Notification {
   }
 
   static async createTaskNotification(taskData, createdByUser) {
-    const title = `New Task Created: ${taskData.title}`;
+    const title = `New task created: ${taskData.title}`;
     const description = `A new task "${taskData.title}" has been created by ${createdByUser.name}`;
     const targetUrl = `www.shchallenge.com/tasks/${taskData.id}`;
 
     // Get all managers to notify
     const managersResult = await query('SELECT id FROM users WHERE role = ?', ['manager']);
-    const managers = managersResult.rows;
+    const managers = managersResult.rows; // MySQL returns { rows: [] } format
 
     const notifications = [];
     for (const manager of managers) {

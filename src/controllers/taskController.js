@@ -78,7 +78,8 @@ class TaskController {
         message: 'Task created successfully'
       }, null, 2));
     } catch (error) {
-      const statusCode = error.message.includes('not found') ? 404 : 400;
+      const statusCode = error.message.includes('not found') ? 404 :
+                        error.message.includes('Only technicians can create tasks') ? 403 : 400;
       res.writeHead(statusCode, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         success: false,

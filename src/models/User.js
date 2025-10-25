@@ -1,10 +1,12 @@
 const { query, addTaskToUser, removeTaskFromUser } = require('../../config/database');
+const bcrypt = require('bcrypt');
 
 class User {
   constructor(data) {
     this.id = data.id;
     this.name = data.name;
     this.email = data.email;
+    this.password = data.password; // Store hashed password (not exposed in toJSON)
     this.role = data.role;
     this.tasks = data.tasks || [];
     this.createdAt = data.created_at;
@@ -12,11 +14,15 @@ class User {
   }
 
   static async create(userData) {
-    const { name, email, role = 'technician' } = userData;
-    
+    const { name, email, password, role = 'technician' } = userData;
+
+    // Hash the password
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+
     const result = await query(
-      'INSERT INTO users (name, email, role) VALUES (?, ?, ?)',
-      [name, email, role]
+      'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)',
+      [name, email, hashedPassword, role]
     );
 
     const newUser = await User.findById(result.rows.insertId);
@@ -87,17 +93,25 @@ class User {
   }
 
   static async update(id, updateData) {
-    const allowedFields = ['name', 'email', 'role'];
+    const allowedFields = ['name', 'email', 'role', 'password'];
     const fields = [];
     const values = [];
 
     // Build dynamic update query
-    Object.keys(updateData).forEach(key => {
+    for (const key of Object.keys(updateData)) {
       if (allowedFields.includes(key) && updateData[key] !== undefined) {
-        fields.push(`${key} = ?`);
-        values.push(updateData[key]);
+        if (key === 'password') {
+          // Hash password if it's being updated
+          const saltRounds = 10;
+          const hashedPassword = await bcrypt.hash(updateData[key], saltRounds);
+          fields.push(`${key} = ?`);
+          values.push(hashedPassword);
+        } else {
+          fields.push(`${key} = ?`);
+          values.push(updateData[key]);
+        }
       }
-    });
+    }
 
     if (fields.length === 0) {
       throw new Error('No fields to update');
@@ -133,6 +147,38 @@ class User {
     return result.rows.length > 0;
   }
 
+  static async findByEmail(email) {
+    const result = await query('SELECT * FROM users WHERE email = ?', [email]);
+
+    if (result.rows.length === 0) {
+      return null;
+    }
+
+    const userData = result.rows[0];
+
+    // Parse JSON tasks array
+    try {
+      if (userData.tasks === null || userData.tasks === undefined) {
+        userData.tasks = [];
+      } else if (typeof userData.tasks === 'string') {
+        userData.tasks = userData.tasks.trim() ? JSON.parse(userData.tasks) : [];
+      } else if (Array.isArray(userData.tasks)) {
+        userData.tasks = userData.tasks;
+      } else {
+        userData.tasks = [];
+      }
+    } catch (error) {
+      console.error('Error parsing tasks JSON:', error);
+      userData.tasks = [];
+    }
+
+    return new User(userData);
+  }
+
+  async validatePassword(password) {
+    return await bcrypt.compare(password, this.password);
+  }
+
   static async addTaskToUser(userId, taskId) {
     await addTaskToUser(userId, taskId);
   }
@@ -166,6 +212,7 @@ class User {
       tasks: this.tasks || [],
       createdAt: this.createdAt,
       updatedAt: this.updatedAt
+      // Note: password is intentionally excluded for security
     };
   }
 }

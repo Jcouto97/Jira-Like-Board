@@ -6,10 +6,6 @@ class NotificationService {
   }
 
   static async getNotificationById(id) {
-    if (!id || isNaN(id)) {
-      throw new Error('Valid notification ID is required');
-    }
-
     const notification = await Notification.findById(id);
     if (!notification) {
       throw new Error('Notification not found');
@@ -20,15 +16,6 @@ class NotificationService {
 
   static async createNotification(notificationData) {
     const { title, description, userId, targetUrl } = notificationData;
-
-    // Validate required fields
-    if (!title || !title.trim()) {
-      throw new Error('Title is required');
-    }
-
-    if (!userId || isNaN(userId)) {
-      throw new Error('Valid user ID is required');
-    }
 
     // Create the notification
     const newNotification = await Notification.create({
@@ -42,14 +29,10 @@ class NotificationService {
   }
 
   static async updateNotification(id, updateData) {
-    const notification = await NotificationService.getNotificationById(id);
-    
-    const { title, description, status } = updateData;
+    // Check if notification exists
+    await NotificationService.getNotificationById(id);
 
-    // Validate status if provided
-    if (status && !['new', 'read'].includes(status)) {
-      throw new Error('Invalid status. Must be either new or read');
-    }
+    const { title, description, status } = updateData;
 
     const updatedNotification = await Notification.update(id, {
       title: title ? title.trim() : undefined,
@@ -61,12 +44,14 @@ class NotificationService {
   }
 
   static async deleteNotification(id) {
-    const notification = await NotificationService.getNotificationById(id);
+    // Check if notification exists
+    await NotificationService.getNotificationById(id);
     return await Notification.delete(id);
   }
 
   static async markAsRead(id) {
-    const notification = await NotificationService.getNotificationById(id);
+    // Check if notification exists
+    await NotificationService.getNotificationById(id);
     return await Notification.markAsRead(id);
   }
 
@@ -75,10 +60,6 @@ class NotificationService {
   }
 
   static async getNotificationsByUserId(userId) {
-    if (!userId || isNaN(userId)) {
-      throw new Error('Valid user ID is required');
-    }
-
     return await Notification.findAll({ userId: parseInt(userId) });
   }
 }

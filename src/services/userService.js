@@ -1,25 +1,9 @@
 const User = require('../models/User');
+const { query } = require('../../config/database');
 
 class UserService {
   static async createUser(userData) {
-    const { name, email, role } = userData;
-
-    // Validate required fields
-    if (!name || !email) {
-      throw new Error('Name and email are required');
-    }
-
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      throw new Error('Invalid email format');
-    }
-
-    // Validate role
-    const validRoles = ['technician', 'manager'];
-    if (role && !validRoles.includes(role)) {
-      throw new Error('Invalid role. Must be either technician or manager');
-    }
+    const { name, email, password, role } = userData;
 
     // Check if email already exists
     const emailExists = await User.emailExists(email);
@@ -31,6 +15,7 @@ class UserService {
     const newUser = await User.create({
       name: name.trim(),
       email: email.toLowerCase().trim(),
+      password: password,
       role: role || 'technician'
     });
 
@@ -42,10 +27,6 @@ class UserService {
   }
 
   static async getUserById(id) {
-    if (!id || isNaN(id)) {
-      throw new Error('Valid user ID is required');
-    }
-
     const user = await User.findById(id);
     if (!user) {
       throw new Error('User not found');
@@ -55,38 +36,19 @@ class UserService {
   }
 
   static async updateUser(id, updateData) {
-    if (!id || isNaN(id)) {
-      throw new Error('Valid user ID is required');
-    }
-
     // Get current user
     const currentUser = await User.findById(id);
     if (!currentUser) {
       throw new Error('User not found');
     }
 
-    // Validate email format if provided
+    // Check if email already exists (excluding current user)
     if (updateData.email) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(updateData.email)) {
-        throw new Error('Invalid email format');
-      }
-
-      // Check if email already exists (excluding current user)
       const emailExists = await User.emailExists(updateData.email, id);
       if (emailExists) {
         throw new Error('Email already exists');
       }
-
       updateData.email = updateData.email.toLowerCase().trim();
-    }
-
-    // Validate role if provided
-    if (updateData.role) {
-      const validRoles = ['technician', 'manager'];
-      if (!validRoles.includes(updateData.role)) {
-        throw new Error('Invalid role. Must be either technician or manager');
-      }
     }
 
     // Trim name if provided
@@ -99,17 +61,82 @@ class UserService {
     return updatedUser;
   }
 
-  static async deleteUser(id) {
-    if (!id || isNaN(id)) {
-      throw new Error('Valid user ID is required');
-    }
-
+  static async deleteUser(id, requestingUserId = null) {
     const user = await User.findById(id);
     if (!user) {
       throw new Error('User not found');
     }
 
+    // Check permissions if requesting user ID is provided
+    if (requestingUserId) {
+      const requestingUser = await User.findById(requestingUserId);
+      if (!requestingUser) {
+        throw new Error('Requesting user not found');
+      }
+
+      // Only managers can delete users
+      if (requestingUser.role !== 'manager') {
+        throw new Error('Access denied. Only managers can delete users.');
+      }
+    }
+
     return await User.delete(id);
+  }
+
+  static async authenticateUser(email, password) {
+    // Find user by email
+    const user = await User.findByEmail(email.toLowerCase().trim());
+    if (!user) {
+      throw new Error('Invalid email or password');
+    }
+
+    // Validate password
+    const isValidPassword = await user.validatePassword(password);
+    if (!isValidPassword) {
+      throw new Error('Invalid email or password');
+    }
+
+    return user;
+  }
+
+  // Helper function to add task to user's JSON array
+  static async addTaskToUser(userId, taskId) {
+    await query(`
+      UPDATE users
+      SET tasks = JSON_ARRAY_APPEND(tasks, '$', ?)
+      WHERE id = ?
+    `, [taskId, userId]);
+  }
+
+  // Helper function to remove task from user's JSON array
+  static async removeTaskFromUser(userId, taskId) {
+    // Get current tasks
+    const { rows } = await query('SELECT tasks FROM users WHERE id = ?', [userId]);
+
+    if (rows.length > 0) {
+      let currentTasks = [];
+      try {
+        if (rows[0].tasks) {
+          currentTasks = typeof rows[0].tasks === 'string'
+            ? JSON.parse(rows[0].tasks)
+            : rows[0].tasks;
+        }
+      } catch (error) {
+        currentTasks = [];
+      }
+
+      // Filter out the task (convert taskId to number for comparison)
+      const taskIdNum = parseInt(taskId);
+      const updatedTasks = currentTasks.filter(id => parseInt(id) !== taskIdNum);
+
+      // Only update if the array actually changed
+      if (updatedTasks.length !== currentTasks.length) {
+        await query(
+          'UPDATE users SET tasks = ? WHERE id = ?',
+          [JSON.stringify(updatedTasks), userId]
+        );
+      }
+    }
   }
 }
 

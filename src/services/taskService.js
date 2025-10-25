@@ -1,5 +1,4 @@
 const Task = require('../models/Task');
-const User = require('../models/User');
 const UserService = require('./userService');
 const Notification = require('../models/Notification');
 
@@ -39,23 +38,6 @@ class TaskService {
   static async createTask(taskData, createdBy) {
     const { title, description, priority, status, assignedTo } = taskData;
 
-    // Validate required fields
-    if (!title || !createdBy) {
-      throw new Error('Title and created by user ID are required');
-    }
-
-    // Validate priority
-    const validPriorities = ['low', 'medium', 'high', 'critical'];
-    if (priority && !validPriorities.includes(priority)) {
-      throw new Error('Invalid priority. Must be one of: ' + validPriorities.join(', '));
-    }
-
-    // Validate status
-    const validStatuses = ['backlog', 'todo', 'in_progress', 'review', 'done'];
-    if (status && !validStatuses.includes(status)) {
-      throw new Error('Invalid status. Must be one of: ' + validStatuses.join(', '));
-    }
-
     // Verify creator exists and has permission to create tasks
     const creator = await UserService.getUserById(createdBy);
 
@@ -80,11 +62,10 @@ class TaskService {
     });
 
     // Add task to user arrays
-    const userIds = [createdBy];
+    await UserService.addTaskToUser(createdBy, newTask.id);
     if (assignedTo && assignedTo !== createdBy) {
-      userIds.push(assignedTo);
+      await UserService.addTaskToUser(assignedTo, newTask.id);
     }
-    await User.addTaskToUsers(userIds, newTask.id);
 
     // Create notifications for managers
     try {
@@ -110,8 +91,10 @@ class TaskService {
 
     // Technicians can only view their own tasks
     if (user.role === 'technician') {
+      // Convert userId to integer for comparison
+      const userIdInt = parseInt(userId);
       return allTasks.filter(task =>
-        task.createdBy === userId || task.assignedTo === userId
+        task.createdBy === userIdInt || task.assignedTo === userIdInt
       );
     }
 
@@ -138,10 +121,6 @@ class TaskService {
   }
 
   static async updateTask(id, updateData, userId = null) {
-    if (!id || isNaN(id)) {
-      throw new Error('Valid task ID is required');
-    }
-
     // Get current task
     const currentTask = await Task.findById(id);
     if (!currentTask) {
@@ -153,22 +132,6 @@ class TaskService {
       const { hasAccess } = await this.checkTaskAccess(id, userId, 'update');
       if (!hasAccess) {
         throw new Error('Access denied. You can only update your own tasks.');
-      }
-    }
-
-    // Validate priority if provided
-    if (updateData.priority) {
-      const validPriorities = ['low', 'medium', 'high', 'critical'];
-      if (!validPriorities.includes(updateData.priority)) {
-        throw new Error('Invalid priority. Must be one of: ' + validPriorities.join(', '));
-      }
-    }
-
-    // Validate status if provided
-    if (updateData.status) {
-      const validStatuses = ['backlog', 'todo', 'in_progress', 'review', 'done'];
-      if (!validStatuses.includes(updateData.status)) {
-        throw new Error('Invalid status. Must be one of: ' + validStatuses.join(', '));
       }
     }
 
@@ -186,12 +149,12 @@ class TaskService {
       if (newAssigneeId !== oldAssigneeId) {
         // Remove task from old assignee (if exists and different from creator)
         if (oldAssigneeId && oldAssigneeId !== currentTask.createdBy) {
-          await User.removeTaskFromUser(oldAssigneeId, id);
+          await UserService.removeTaskFromUser(oldAssigneeId, id);
         }
 
         // Add task to new assignee (if exists and different from creator)
         if (newAssigneeId && newAssigneeId !== currentTask.createdBy) {
-          await User.addTaskToUser(newAssigneeId, id);
+          await UserService.addTaskToUser(newAssigneeId, id);
         }
       }
     }
@@ -224,11 +187,10 @@ class TaskService {
     }
 
     // Remove task from user arrays before deletion
-    const userIds = [task.createdBy];
+    await UserService.removeTaskFromUser(task.createdBy, id);
     if (task.assignedTo && task.assignedTo !== task.createdBy) {
-      userIds.push(task.assignedTo);
+      await UserService.removeTaskFromUser(task.assignedTo, id);
     }
-    await User.removeTaskFromUsers(userIds, id);
 
     return await Task.delete(id);
   }

@@ -1,5 +1,11 @@
 const url = require('url');
 const NotificationController = require('../controllers/notificationController');
+const {
+  validateCreateNotification,
+  validateUpdateNotification,
+  validateNotificationId,
+  validateNotificationQueryParams
+} = require('../middleware/notificationValidation');
 
 const parseRequestBody = (req) => {
   return new Promise((resolve, reject) => {
@@ -31,6 +37,7 @@ const handleNotificationRoutes = async (req, res) => {
   // GET /notifications - Get all notifications (with optional filters)
   if (method === 'get' && path === '/notifications') {
     req.query = parsedUrl.query || {};
+    if (!validateNotificationQueryParams(req, res)) return true;
     await NotificationController.getAllNotifications(req, res);
     return true;
   }
@@ -39,6 +46,7 @@ const handleNotificationRoutes = async (req, res) => {
   if (method === 'get' && path.match(/^\/notifications\/\d+$/)) {
     const id = path.split('/')[2];
     req.params = { id };
+    if (!validateNotificationId(req, res)) return true;
     await NotificationController.getNotificationById(req, res);
     return true;
   }
@@ -46,6 +54,7 @@ const handleNotificationRoutes = async (req, res) => {
   // POST /notifications - Create new notification
   if (method === 'post' && path === '/notifications') {
     await parseRequestBody(req);
+    if (!validateCreateNotification(req, res)) return true;
     await NotificationController.createNotification(req, res);
     return true;
   }
@@ -54,7 +63,9 @@ const handleNotificationRoutes = async (req, res) => {
   if (method === 'patch' && path.match(/^\/notifications\/\d+$/)) {
     const id = path.split('/')[2];
     req.params = { id };
+    if (!validateNotificationId(req, res)) return true;
     await parseRequestBody(req);
+    if (!validateUpdateNotification(req, res)) return true;
     await NotificationController.updateNotification(req, res);
     return true;
   }
@@ -63,6 +74,7 @@ const handleNotificationRoutes = async (req, res) => {
   if (method === 'delete' && path.match(/^\/notifications\/\d+$/)) {
     const id = path.split('/')[2];
     req.params = { id };
+    if (!validateNotificationId(req, res)) return true;
     await NotificationController.deleteNotification(req, res);
     return true;
   }
@@ -71,6 +83,7 @@ const handleNotificationRoutes = async (req, res) => {
   if (method === 'patch' && path.match(/^\/notifications\/\d+\/read$/)) {
     const id = path.split('/')[2];
     req.params = { id };
+    if (!validateNotificationId(req, res)) return true;
     await NotificationController.markAsRead(req, res);
     return true;
   }

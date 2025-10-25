@@ -7,6 +7,8 @@ const { testConnection, initializeDatabase } = require('./config/database');
 const { handleUserRoutes } = require('./src/routes/userRoutes');
 const { handleTaskRoutes } = require('./src/routes/taskRoutes');
 const { handleNotificationRoutes } = require('./src/routes/notificationRoutes');
+const { handleAuthRoutes } = require('./src/routes/authRoutes');
+const { validateToken } = require('./src/middleware/authMiddleware');
 
 // Configuration
 const PORT = process.env.PORT || 3000;
@@ -57,20 +59,31 @@ const requestHandler = async (req, res) => {
   // Route handling
   if (method === 'get' && path === '/') {
     handleRootRoute(req, res);
+  } else if (path.startsWith('/auth')) {
+    // Handle auth routes (no authentication required)
+    const routeHandled = await handleAuthRoutes(req, res, method, path, parsedUrl);
+    if (!routeHandled) {
+      handleNotFound(req, res);
+    }
   } else if (path.startsWith('/users')) {
-    // Handle user routes
+    // Check authentication for user routes (except POST /users for registration)
+    if (!(method === 'post' && path === '/users')) {
+      if (!validateToken(req, res)) return;
+    }
     const routeHandled = await handleUserRoutes(req, res, method, path, parsedUrl);
     if (!routeHandled) {
       handleNotFound(req, res);
     }
   } else if (path.startsWith('/tasks')) {
-    // Handle task routes
+    // Check authentication for task routes
+    if (!validateToken(req, res)) return;
     const routeHandled = await handleTaskRoutes(req, res, method, path, parsedUrl);
     if (!routeHandled) {
       handleNotFound(req, res);
     }
   } else if (path.startsWith('/notifications')) {
-    // Handle notification routes
+    // Check authentication for notification routes
+    if (!validateToken(req, res)) return;
     const routeHandled = await handleNotificationRoutes(req, res, method, path, parsedUrl);
     if (!routeHandled) {
       handleNotFound(req, res);
@@ -107,19 +120,23 @@ const startServer = async () => {
     server.listen(PORT, () => {
       console.log(`Server running at http://localhost:${PORT}`);
       console.log('Available endpoints:');
-      console.log('User endpoints:');
+      console.log('Authentication endpoints (no auth required):');
+      console.log('  POST   /auth/login  - User login');
+      console.log('  POST   /auth/logout - User logout');
+      console.log('  GET    /auth/me     - Get current user info');
+      console.log('User endpoints (auth required):');
       console.log('  GET    /users       - Get all users');
       console.log('  GET    /users/:id   - Get user by ID');
       console.log('  POST   /users       - Create new user');
       console.log('  PATCH  /users/:id   - Update user');
       console.log('  DELETE /users/:id   - Delete user');
-      console.log('Task endpoints:');
+      console.log('Task endpoints (auth required):');
       console.log('  GET    /tasks       - Get all tasks (with filters)');
       console.log('  GET    /tasks/:id   - Get task by ID');
       console.log('  POST   /tasks       - Create new task (technician only)');
       console.log('  PATCH  /tasks/:id   - Update task');
       console.log('  DELETE /tasks/:id   - Delete task (manager only)');
-      console.log('Notification endpoints:');
+      console.log('Notification endpoints (auth required):');
       console.log('  GET    /notifications       - Get all notifications (with filters)');
       console.log('  GET    /notifications/:id   - Get notification by ID');
       console.log('  POST   /notifications       - Create new notification');

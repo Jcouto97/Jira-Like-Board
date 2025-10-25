@@ -1,5 +1,5 @@
 const validateCreateUser = (req, res) => {
-  const { name, email, role } = req.body;
+  const { name, email, password, role } = req.body;
   const errors = [];
 
   if (!name) {
@@ -15,6 +15,12 @@ const validateCreateUser = (req, res) => {
     if (!emailRegex.test(email)) {
       errors.push('Invalid email format');
     }
+  }
+
+  if (!password) {
+    errors.push('Password is required');
+  } else if (typeof password !== 'string' || password.length < 6) {
+    errors.push('Password must be at least 6 characters long');
   }
 
   if (role && !['technician', 'manager'].includes(role)) {
@@ -35,14 +41,14 @@ const validateCreateUser = (req, res) => {
 };
 
 const validateUpdateUser = (req, res) => {
-  const { name, email, role } = req.body;
+  const { name, email, password, role } = req.body;
   const errors = [];
 
-  if (!name && !email && !role) {
+  if (!name && !email && !password && !role) {
     res.writeHead(400, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       success: false,
-      error: 'At least one field (name, email, role) must be provided'
+      error: 'At least one field (name, email, password, role) must be provided'
     }));
     return false;
   }
@@ -57,6 +63,12 @@ const validateUpdateUser = (req, res) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email)) {
       errors.push('Invalid email format');
+    }
+  }
+
+  if (password !== undefined) {
+    if (typeof password !== 'string' || password.length < 6) {
+      errors.push('Password must be at least 6 characters long');
     }
   }
 

@@ -14,6 +14,7 @@ A simplified Jira-like project management system built with vanilla Node.js and 
 - id: INT AUTO_INCREMENT PRIMARY KEY
 - name: VARCHAR(255) NOT NULL
 - email: VARCHAR(255) UNIQUE NOT NULL
+- password: VARCHAR(255) NOT NULL -- Bcrypt hashed password
 - role: ENUM('technician', 'manager') DEFAULT 'technician'
 - tasks: JSON DEFAULT (JSON_ARRAY()) -- Array of task IDs
 - created_at: TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -49,16 +50,23 @@ A simplified Jira-like project management system built with vanilla Node.js and 
 
 ## API Endpoints
 
-### User Management
+### Authentication (No Auth Required)
 ```
-GET    /users              - Get all users (with optional role filter)
-GET    /users/:id          - Get user by ID (includes task relationships)
-POST   /users              - Create new user
-PATCH  /users/:id          - Update user details
-DELETE /users/:id          - Delete user
+POST   /auth/login         - User login (email/password)
+POST   /auth/logout        - User logout
+GET    /auth/me            - Get current user info
 ```
 
-### Task Management
+### User Management
+```
+GET    /users              - Get all users (with optional role filter) [Auth Required]
+GET    /users/:id          - Get user by ID (includes task relationships) [Auth Required]
+POST   /users              - Create new user (requires name, email, password) [No Auth - Registration]
+PATCH  /users/:id          - Update user details [Auth Required]
+DELETE /users/:id          - Delete user [Auth Required]
+```
+
+### Task Management (Auth Required)
 ```
 GET    /tasks              - Get all tasks (with optional filters)
 GET    /tasks/:id          - Get task by ID
@@ -67,7 +75,7 @@ PATCH  /tasks/:id          - Update task (status, assignment, etc.)
 DELETE /tasks/:id          - Delete task (Manager only)
 ```
 
-### Notification Management
+### Notification Management (Auth Required)
 ```
 GET    /notifications      - Get all notifications (with optional filters)
 GET    /notifications/:id  - Get notification by ID
@@ -90,7 +98,22 @@ PATCH  /notifications/:id/read - Mark notification as read
 **Query Parameters for GET /users:**
 - `role` - Filter users by role (technician or manager)
 
-## Authorization
+## Authentication & Authorization
+
+### Authentication System
+The API uses a simplified authentication system:
+
+1. **Login**: POST `/auth/login` with email and password
+   - Returns user data and userId
+   - Client must store userId for subsequent requests
+
+2. **Authentication Header**: Include `x-user-id` header in all protected endpoint requests
+   - Example: `x-user-id: 123`
+
+3. **Logout**: POST `/auth/logout` to clear authentication
+
+4. **Protected Endpoints**: All endpoints except `/auth/*` require authentication
+   - Returns `403 Forbidden` if `x-user-id` header is missing or invalid
 
 ### Role-Based Access Control
 
@@ -105,11 +128,26 @@ PATCH  /notifications/:id/read - Mark notification as read
 - ❌ **Create Tasks**: Cannot create tasks (only technicians can create)
 - ✅ **Update Tasks**: Can update any task in the system
 - ✅ **Delete Tasks**: Can delete any task in the system
-- 🔔 **Notifications**: Receives notifications when tasks are performed (future feature)
+- 🔔 **Notifications**: Receives notifications when tasks are created by technicians
 
-### Authentication
-- Use `x-user-id` header to specify the current user for role-based access control
-- **Error Handling**:
+### Authentication Flow Example
+```bash
+# 1. Login
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "user@example.com", "password": "password123"}'
+
+# Response includes userId: 123
+
+# 2. Use authenticated endpoints
+curl -X GET http://localhost:3000/tasks \
+  -H "x-user-id: 123"
+
+# 3. Logout
+curl -X POST http://localhost:3000/auth/logout
+```
+
+### Error Handling
   - Returns `401 Unauthorized` for technician role violations
   - Returns `403 Forbidden` for access denied scenarios
 
@@ -176,6 +214,21 @@ src/
 config/
 └── database.js          # Database configuration
 ```
+
+## 🔍 Validation Architecture
+
+The application uses **centralized validation** following the DRY principle:
+
+- **Validation Middleware** (`src/middleware/*Validation.js`): All input validation logic
+- **Service Layer**: Contains only business logic (e.g., checking if email already exists)
+- **Routes**: Apply validation middleware before calling controllers
+- **Controllers**: Focus purely on HTTP handling, no validation logic
+
+This ensures:
+- ✅ Single source of truth for validation rules
+- ✅ Consistent error messages across all endpoints
+- ✅ Easy maintenance and updates to validation logic
+- ✅ Clear separation of concerns
 
 ### Next Steps
 - **Authentication System**: JWT-based user authentication

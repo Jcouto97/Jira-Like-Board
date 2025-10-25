@@ -101,7 +101,8 @@ class UserController {
   static async deleteUser(req, res) {
     try {
       const { id } = req.params;
-      const deletedUser = await UserService.deleteUser(id);
+      const requestingUserId = req.headers['x-user-id'];
+      const deletedUser = await UserService.deleteUser(id, requestingUserId);
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
@@ -110,7 +111,8 @@ class UserController {
         message: 'User deleted successfully'
       }, null, 2));
     } catch (error) {
-      const statusCode = error.message === 'User not found' ? 404 : 400;
+      const statusCode = error.message === 'User not found' ? 404 :
+                        error.message.includes('Access denied') ? 403 : 400;
       res.writeHead(statusCode, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         success: false,

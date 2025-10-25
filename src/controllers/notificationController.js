@@ -109,16 +109,6 @@ class NotificationController {
   static async updateNotification(req, res) {
     try {
       const { id } = req.params;
-
-      if (!id || isNaN(id)) {
-        res.writeHead(400, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          success: false,
-          error: 'Valid notification ID is required'
-        }, null, 2));
-        return;
-      }
-
       const notification = await NotificationService.updateNotification(parseInt(id), req.body);
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
