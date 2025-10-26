@@ -36,12 +36,6 @@ const handleAuthRoutes = async (req, res, method, path, parsedUrl) => {
     return true;
   }
 
-  // GET /auth/me - Get current user info
-  if (method === 'get' && path === '/auth/me') {
-    await AuthController.getCurrentUser(req, res);
-    return true;
-  }
-
   return false;
 };
 

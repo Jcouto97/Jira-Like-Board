@@ -1,8 +1,14 @@
-const validateToken = (req, res) => {
-  const userId = req.headers['x-user-id'];
+const SessionManager = require('./sessionManager');
 
-  if (!userId) {
-    res.writeHead(403, { 'Content-Type': 'application/json' });
+const validateToken = (req, res) => {
+  // Get session token from Authorization header or x-session-token header
+  const authHeader = req.headers['authorization'];
+  const sessionToken = authHeader?.startsWith('Bearer ')
+    ? authHeader.substring(7)
+    : req.headers['x-session-token'];
+
+  if (!sessionToken) {
+    res.writeHead(401, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       success: false,
       error: 'Authentication required. Please login first.',
@@ -11,15 +17,21 @@ const validateToken = (req, res) => {
     return false;
   }
 
-  if (isNaN(userId)) {
-    res.writeHead(403, { 'Content-Type': 'application/json' });
+  // Validate session and get user ID
+  const userId = SessionManager.validateSession(sessionToken);
+
+  if (!userId) {
+    res.writeHead(401, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       success: false,
-      error: 'Invalid user ID format',
-      code: 'INVALID_USER_ID'
+      error: 'Invalid or expired session. Please login again.',
+      code: 'INVALID_SESSION'
     }, null, 2));
     return false;
   }
+
+  // Add user ID to request headers for downstream use
+  req.headers['x-user-id'] = userId.toString();
 
   // If we get here, authentication is valid
   return true;

@@ -1,4 +1,6 @@
 const Notification = require('../models/Notification');
+const { query } = require('../../config/database');
+const { validateAndFilterUpdateFields } = require('../middleware/notificationValidation');
 
 class NotificationService {
   static async getAllNotifications(filters = {}) {
@@ -32,14 +34,10 @@ class NotificationService {
     // Check if notification exists
     await NotificationService.getNotificationById(id);
 
-    const { title, description, status } = updateData;
+    // Validate and filter allowed fields using validation middleware
+    const filteredData = validateAndFilterUpdateFields(updateData);
 
-    const updatedNotification = await Notification.update(id, {
-      title: title ? title.trim() : undefined,
-      description: description ? description.trim() : undefined,
-      status: status
-    });
-
+    const updatedNotification = await Notification.update(id, filteredData);
     return updatedNotification;
   }
 
@@ -56,7 +54,36 @@ class NotificationService {
   }
 
   static async createTaskNotification(taskData, createdByUser) {
-    return await Notification.createTaskNotification(taskData, createdByUser);
+    // Business logic for creating task notifications
+    const title = `New task created: ${taskData.title}`;
+    const description = `A new task "${taskData.title}" has been created by ${createdByUser.name}`;
+    const targetUrl = `www.shchallenge.com/tasks/${taskData.id}`;
+
+    // Get all managers to notify
+    const managersResult = await query('SELECT id FROM users WHERE role = ?', ['manager']);
+    const managers = managersResult.rows; // MySQL returns { rows: [] } format
+
+    if (!managers || managers.length === 0) {
+      console.log('No managers found to notify');
+      return [];
+    }
+
+    const notifications = [];
+    for (const manager of managers) {
+      try {
+        const notification = await Notification.create({
+          title,
+          description,
+          userId: manager.id,
+          targetUrl
+        });
+        notifications.push(notification);
+      } catch (error) {
+        console.error(`Failed to create notification for manager ${manager.id}:`, error.message);
+      }
+    }
+
+    return notifications;
   }
 
   static async getNotificationsByUserId(userId) {

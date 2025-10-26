@@ -1,4 +1,5 @@
 const UserService = require('../services/userService');
+const SessionManager = require('../middleware/sessionManager');
 
 class AuthController {
   static async login(req, res) {
@@ -17,21 +18,20 @@ class AuthController {
       // Authenticate user
       const user = await UserService.authenticateUser(email, password);
 
-      // In a real app, you'd create a JWT token or session here
-      // For this simplified approach, we'll just return the user ID
-      // The client should store this and send it in x-user-id header
-      res.writeHead(200, { 
-        'Content-Type': 'application/json',
-        'x-user-id': user.id.toString() // Set the header for immediate use
+      // Create a session for the user
+      const sessionToken = SessionManager.createSession(user.id);
+
+      res.writeHead(200, {
+        'Content-Type': 'application/json'
       });
       res.end(JSON.stringify({
         success: true,
         message: 'Login successful',
         data: {
-          userId: user.id,
+          sessionToken: sessionToken,
           user: user.toJSON()
         },
-        instructions: 'Include the userId in x-user-id header for subsequent requests'
+        instructions: 'Include the sessionToken in Authorization header as "Bearer <token>" or x-session-token header for subsequent requests'
       }, null, 2));
 
     } catch (error) {
@@ -46,51 +46,25 @@ class AuthController {
 
   static async logout(req, res) {
     try {
-      // In this simplified approach, logout just returns success
-      // The client should remove the x-user-id header
-      res.writeHead(200, { 
-        'Content-Type': 'application/json',
-        'x-user-id': '' // Clear the header
-      });
-      res.end(JSON.stringify({
-        success: true,
-        message: 'Logout successful',
-        instructions: 'Remove the x-user-id header from subsequent requests'
-      }, null, 2));
+      // Get session token from headers
+      const authHeader = req.headers['authorization'];
+      const sessionToken = authHeader?.startsWith('Bearer ')
+        ? authHeader.substring(7)
+        : req.headers['x-session-token'];
 
-    } catch (error) {
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        success: false,
-        error: error.message
-      }, null, 2));
-    }
-  }
-
-  static async getCurrentUser(req, res) {
-    try {
-      const userId = req.headers['x-user-id'];
-      
-      if (!userId) {
-        res.writeHead(401, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          success: false,
-          error: 'Not authenticated'
-        }, null, 2));
-        return;
+      if (sessionToken) {
+        // Destroy the session and clear user ID from headers
+        SessionManager.destroySession(sessionToken, req);
       }
-
-      const user = await UserService.getUserById(userId);
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         success: true,
-        data: user.toJSON()
+        message: 'Logout successful'
       }, null, 2));
 
     } catch (error) {
-      const statusCode = error.message.includes('not found') ? 404 : 500;
-      res.writeHead(statusCode, { 'Content-Type': 'application/json' });
+      res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         success: false,
         error: error.message

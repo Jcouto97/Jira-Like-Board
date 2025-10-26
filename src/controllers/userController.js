@@ -78,8 +78,9 @@ class UserController {
     try {
       const { id } = req.params;
       const updateData = req.body;
+      const requestingUserId = req.headers['x-user-id'];
 
-      const user = await UserService.updateUser(id, updateData);
+      const user = await UserService.updateUser(id, updateData, requestingUserId);
 
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
@@ -89,7 +90,8 @@ class UserController {
       }, null, 2));
     } catch (error) {
       const statusCode = error.message === 'User not found' ? 404 :
-                        error.message.includes('already exists') ? 409 : 400;
+                        error.message.includes('already exists') ? 409 :
+                        error.message.includes('Access denied') ? 403 : 400;
       res.writeHead(statusCode, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         success: false,

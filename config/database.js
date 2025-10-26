@@ -1,4 +1,5 @@
 const mysql = require('mysql2/promise');
+const bcrypt = require('bcrypt');
 
 const dbConfig = {
   host: process.env.DB_HOST || 'localhost',
@@ -25,18 +26,26 @@ const query = async (text, params = []) => {
 const testConnection = async () => {
   try {
     await pool.execute('SELECT 1');
-    console.log('✅ Database connected successfully');
+    console.log('Database connected successfully');
   } catch (error) {
-    console.error('❌ Database connection failed:', error.message);
+    console.error('Database connection failed:', error.message);
     process.exit(1);
   }
 };
 
 const initializeDatabase = async () => {
   try {
+    // Drop existing tables to clear all data
+    console.log('Dropping existing tables...');
+    await pool.execute('SET FOREIGN_KEY_CHECKS = 0');
+    await pool.execute('DROP TABLE IF EXISTS notifications');
+    await pool.execute('DROP TABLE IF EXISTS tasks');
+    await pool.execute('DROP TABLE IF EXISTS users');
+    await pool.execute('SET FOREIGN_KEY_CHECKS = 1');
+
     // Create users table
     await pool.execute(`
-      CREATE TABLE IF NOT EXISTS users (
+      CREATE TABLE users (
         id INT AUTO_INCREMENT PRIMARY KEY,
         name VARCHAR(255) NOT NULL,
         email VARCHAR(255) UNIQUE NOT NULL,
@@ -52,7 +61,7 @@ const initializeDatabase = async () => {
 
     // Create tasks table
     await pool.execute(`
-      CREATE TABLE IF NOT EXISTS tasks (
+      CREATE TABLE tasks (
         id INT AUTO_INCREMENT PRIMARY KEY,
         title VARCHAR(255) NOT NULL,
         description TEXT,
@@ -73,7 +82,7 @@ const initializeDatabase = async () => {
 
     // Create notifications table
     await pool.execute(`
-      CREATE TABLE IF NOT EXISTS notifications (
+      CREATE TABLE notifications (
         id INT AUTO_INCREMENT PRIMARY KEY,
         title VARCHAR(255) NOT NULL,
         description TEXT,
@@ -89,9 +98,43 @@ const initializeDatabase = async () => {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
-    console.log('✅ Database tables initialized successfully');
+    console.log('Database tables created successfully');
+
+    // Create default users
+    await createDefaultUsers();
+
+    console.log('Database initialization completed successfully');
   } catch (error) {
-    console.error('❌ Database initialization failed:', error.message);
+    console.error('Database initialization failed:', error.message);
+    throw error;
+  }
+};
+
+const createDefaultUsers = async () => {
+  try {
+    console.log('Creating default users...');
+
+    // Hash passwords
+    const hashedPassword = await bcrypt.hash('password123', 10);
+
+    // Create Manager user
+    await pool.execute(`
+      INSERT INTO users (name, email, password, role, tasks)
+      VALUES (?, ?, ?, ?, ?)
+    `, ['manager', 'manager@company.com', hashedPassword, 'manager', JSON.stringify([])]);
+
+    // Create Technician user
+    await pool.execute(`
+      INSERT INTO users (name, email, password, role, tasks)
+      VALUES (?, ?, ?, ?, ?)
+    `, ['tech1', 'tech1@company.com', hashedPassword, 'technician', JSON.stringify([])]);
+
+    console.log('Default users created:');
+    console.log('   Manager: manager@company.com / password123');
+    console.log('   Technician: tech1@company.com / password123');
+
+  } catch (error) {
+    console.error('Failed to create default users:', error.message);
     throw error;
   }
 };

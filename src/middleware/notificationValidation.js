@@ -139,9 +139,31 @@ const validateNotificationQueryParams = (req, res) => {
   return true;
 };
 
+const validateAndFilterUpdateFields = (updateData) => {
+  const allowedFields = ['title', 'description', 'status'];
+  const filteredData = {};
+
+  Object.keys(updateData).forEach(key => {
+    if (allowedFields.includes(key) && updateData[key] !== undefined) {
+      if (key === 'title' || key === 'description') {
+        filteredData[key] = updateData[key] ? updateData[key].trim() : updateData[key];
+      } else {
+        filteredData[key] = updateData[key];
+      }
+    }
+  });
+
+  if (Object.keys(filteredData).length === 0) {
+    throw new Error('No valid fields to update');
+  }
+
+  return filteredData;
+};
+
 module.exports = {
   validateCreateNotification,
   validateUpdateNotification,
   validateNotificationId,
-  validateNotificationQueryParams
+  validateNotificationQueryParams,
+  validateAndFilterUpdateFields
 };

@@ -1,15 +1,87 @@
 # Jira-like Board Application
 
-A simplified Jira-like project management system built with vanilla Node.js and MySQL. This application provides essential task management functionality with a clean, minimal architecture.
+A simplified Jira-like project management system built with vanilla Node.js and MySQL. This application provides essential task management functionality with role-based access control and session-based authentication.
 
-**Database Entities:**
-- **Users** - Manages user accounts with role-based permissions (includes JSON array of task IDs)
-- **Tasks** - Project tasks with status tracking and assignment capabilities
-- **Relationship** - Simple 1-to-many: Users can create/be assigned to multiple tasks
+## How to Run the Application
 
-## Database Schema
+### Prerequisites
+- Node.js (>=14.0.0)
+- MySQL (>=8.0)
+- npm (>=6.0.0)
 
-### Users Table
+### Installation Steps
+1. **Clone the repository**
+   ```bash
+   git clone <repository-url>
+   cd jira-like-board
+   ```
+
+2. **Install dependencies**
+   ```bash
+   npm install
+   ```
+
+3. **Set up environment variables**
+   Create a `.env` file in the root directory:
+   ```env
+   PORT=3000
+   NODE_ENV=development
+   DB_HOST=localhost
+   DB_PORT=3306
+   DB_NAME=sh_db
+   DB_USER=root
+   DB_PASSWORD=your_password
+   ```
+
+4. **Start the application**
+   ```bash
+   # Development mode (with auto-restart)
+   npm run dev
+
+   # Production mode
+   npm start
+   ```
+
+5. **Access the application**
+   - Server will be running at: `http://localhost:3000`
+   - Database tables will be created automatically on startup
+   - **Default users are created automatically** (see below)
+
+## How to Run Tests
+
+Coming soon.
+
+## Database Setup
+
+### Automatic Setup
+The application automatically creates and initializes the database tables on startup. No manual database setup is required.
+
+**Important**: Every time the server starts, it **drops all existing data** and recreates the database with fresh tables and default users.
+
+### Default Users
+Two default users are automatically created on every server startup:
+
+| Role | Username | Email | Password |
+|------|----------|-------|----------|
+| **Manager** | `manager` | `manager@company.com` | `password123` |
+| **Technician** | `tech1` | `tech1@company.com` | `password123` |
+
+**Quick Start Login:**
+```bash
+# Login as Manager
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "manager@company.com", "password": "password123"}'
+
+# Login as Technician
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "tech1@company.com", "password": "password123"}'
+```
+
+### Database Schema
+
+#### Users Table
 ```sql
 - id: INT AUTO_INCREMENT PRIMARY KEY
 - name: VARCHAR(255) NOT NULL
@@ -21,7 +93,7 @@ A simplified Jira-like project management system built with vanilla Node.js and 
 - updated_at: TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ```
 
-### Tasks Table
+#### Tasks Table
 ```sql
 - id: INT AUTO_INCREMENT PRIMARY KEY
 - title: VARCHAR(255) NOT NULL
@@ -34,7 +106,7 @@ A simplified Jira-like project management system built with vanilla Node.js and 
 - updated_at: TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ```
 
-### Notifications Table
+#### Notifications Table
 ```sql
 - id: INT AUTO_INCREMENT PRIMARY KEY
 - title: VARCHAR(255) NOT NULL
@@ -47,190 +119,300 @@ A simplified Jira-like project management system built with vanilla Node.js and 
 ```
 
 
+# API Documentation
 
-## API Endpoints
+## Endpoint Descriptions
 
-### Authentication (No Auth Required)
+### Authentication Endpoints (No Auth Required)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/auth/login` | User login with email/password |
+| POST | `/auth/logout` | User logout (requires Bearer token) |
+
+### User Management Endpoints
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/users` | Get all users with optional role filter | Yes |
+| GET | `/users/:id` | Get user by ID | Yes |
+| POST | `/users` | Create new user (registration) | No |
+| PATCH | `/users/:id` | Update user details | Yes |
+| DELETE | `/users/:id` | Delete user (Manager only) | Yes |
+
+### Task Management Endpoints
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/tasks` | Get all tasks with optional filters | Yes |
+| GET | `/tasks/:id` | Get task by ID | Yes |
+| POST | `/tasks` | Create new task (Technician only) | Yes |
+| PATCH | `/tasks/:id` | Update task | Yes |
+| DELETE | `/tasks/:id` | Delete task (Manager only) | Yes |
+
+### Notification Management Endpoints
+| Method | Endpoint | Description | Auth Required |
+|--------|----------|-------------|---------------|
+| GET | `/notifications` | Get all notifications with filters | Yes |
+| GET | `/notifications/:id` | Get notification by ID | Yes |
+| POST | `/notifications` | Create new notification | Yes |
+| PATCH | `/notifications/:id` | Update notification | Yes |
+| DELETE | `/notifications/:id` | Delete notification | Yes |
+| PATCH | `/notifications/:id/read` | Mark notification as read | Yes |
+
+### Query Parameters
+- **GET /tasks**: `status`, `priority`, `createdBy`, `assignedTo`
+- **GET /notifications**: `userId`, `status`
+- **GET /users**: `role`
+
+## Request/Response Examples
+
+### Authentication Flow
+```bash
+# 1. Login with Default Technician User
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "tech1@company.com",
+    "password": "password123"
+  }'
+
+# Response:
+{
+  "success": true,
+  "data": {
+    "sessionToken": "a83eee03f98bd5ee61985caadcf43334ce485ffb685c10c6b966fdec01cacec1",
+    "user": {
+      "id": 2,
+      "name": "tech1",
+      "email": "tech1@company.com",
+      "role": "technician"
+    }
+  }
+}
+
+
+# 2. Create Task (using Bearer token)
+curl -X POST http://localhost:3000/tasks \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer a83eee03f98bd5ee61985caadcf43334ce485ffb685c10c6b966fdec01cacec1" \
+  -d '{
+    "title": "Fix login bug",
+    "description": "Users cannot login with special characters",
+    "priority": "high",
+    "status": "todo"
+  }'
+
+# Response:
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "title": "Fix login bug",
+    "description": "Users cannot login with special characters",
+    "priority": "high",
+    "status": "todo",
+    "createdBy": 2,
+    "assignedTo": 2,
+    "createdAt": "2025-10-26T15:30:18.000Z"
+  }
+}
+
+# 3. Logout
+curl -X POST http://localhost:3000/auth/logout \
+  -H "Authorization: Bearer a83eee03f98bd5ee61985caadcf43334ce485ffb685c10c6b966fdec01cacec1"
+
+# Response:
+{
+  "success": true,
+  "message": "Logout successful"
+}
 ```
-POST   /auth/login         - User login (email/password)
-POST   /auth/logout        - User logout
-GET    /auth/me            - Get current user info
+
+### Manager Login Example
+```bash
+# Login as Manager (can view all tasks, update any task, delete tasks)
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "manager@company.com",
+    "password": "password123"
+  }'
+
+# Response:
+{
+  "success": true,
+  "data": {
+    "sessionToken": "b94fee04g99ce6ff72096dbbddf54445df596gfc796d21d7c077gefd12dbdfd2",
+    "user": {
+      "id": 1,
+      "name": "manager",
+      "email": "manager@company.com",
+      "role": "manager"
+    }
+  }
+}
 ```
 
-### User Management
-```
-GET    /users              - Get all users (with optional role filter) [Auth Required]
-GET    /users/:id          - Get user by ID (includes task relationships) [Auth Required]
-POST   /users              - Create new user (requires name, email, password) [No Auth - Registration]
-PATCH  /users/:id          - Update user details [Auth Required]
-DELETE /users/:id          - Delete user [Auth Required]
-```
+### Error Responses
+```json
+// 401 Unauthorized
+{
+  "success": false,
+  "error": "Authentication required. Please login first.",
+  "code": "AUTH_REQUIRED"
+}
 
-### Task Management (Auth Required)
-```
-GET    /tasks              - Get all tasks (with optional filters)
-GET    /tasks/:id          - Get task by ID
-POST   /tasks              - Create new task (Technician only)
-PATCH  /tasks/:id          - Update task (status, assignment, etc.)
-DELETE /tasks/:id          - Delete task (Manager only)
-```
+// 403 Forbidden
+{
+  "success": false,
+  "error": "Access denied. Technicians can only update their own profile."
+}
 
-### Notification Management (Auth Required)
-```
-GET    /notifications      - Get all notifications (with optional filters)
-GET    /notifications/:id  - Get notification by ID
-POST   /notifications      - Create new notification
-PATCH  /notifications/:id  - Update notification
-DELETE /notifications/:id  - Delete notification
-PATCH  /notifications/:id/read - Mark notification as read
+// 400 Validation Error
+{
+  "success": false,
+  "error": "Validation failed",
+  "details": ["Title must be at least 3 characters long"]
+}
 ```
 
-**Query Parameters for GET /tasks:**
-- `status` - Filter by status (backlog, todo, in_progress, review, done)
-- `priority` - Filter by priority (low, medium, high, critical)
+## Authentication Details
 
-**Query Parameters for GET /notifications:**
-- `userId` - Filter by user ID (show notifications for specific user)
-- `status` - Filter by status (new, read)
-- `createdBy` - Filter by creator user ID
-- `assignedTo` - Filter by assigned user ID
+### Session-Based Authentication
+The application uses **server-side session management** for secure authentication:
 
-**Query Parameters for GET /users:**
-- `role` - Filter users by role (technician or manager)
+1. **Login Process**:
+   - User sends email/password to `/auth/login`
+   - Server validates credentials and creates a session
+   - Server returns a **session token** (64-character hex string)
+   - Client stores the session token
 
-## Authentication & Authorization
+2. **Authentication Process**:
+   - Client sends session token in `Authorization: Bearer <token>` header
+   - Server validates the session token against in-memory session store
+   - Server extracts user ID from session and sets internal headers
+   - Request proceeds with user context
 
-### Authentication System
-The API uses a simplified authentication system:
-
-1. **Login**: POST `/auth/login` with email and password
-   - Returns user data and userId
-   - Client must store userId for subsequent requests
-
-2. **Authentication Header**: Include `x-user-id` header in all protected endpoint requests
-   - Example: `x-user-id: 123`
-
-3. **Logout**: POST `/auth/logout` to clear authentication
-
-4. **Protected Endpoints**: All endpoints except `/auth/*` require authentication
-   - Returns `403 Forbidden` if `x-user-id` header is missing or invalid
+3. **Logout Process**:
+   - Client sends session token to `/auth/logout`
+   - Server destroys the session from memory
+   - Session token becomes invalid immediately
 
 ### Role-Based Access Control
 
 #### **Technician Role**
-- ✅ **Create Tasks**: Can create new tasks
-- ✅ **View Tasks**: Can view only their own tasks (created by them or assigned to them)
-- ✅ **Update Tasks**: Can update only their own tasks
-- ❌ **Delete Tasks**: Cannot delete any tasks
+- **Create Tasks**: Can create new tasks
+- **View Tasks**: Can view only their own tasks (created by them or assigned to them)
+- **Update Tasks**: Can update only their own tasks
+- **Update Profile**: Can update only their own user profile
+- **Delete Tasks**: Cannot delete any tasks
+- **Delete Users**: Cannot delete any users
 
 #### **Manager Role**
-- ✅ **View Tasks**: Can view all tasks in the system
-- ❌ **Create Tasks**: Cannot create tasks (only technicians can create)
-- ✅ **Update Tasks**: Can update any task in the system
-- ✅ **Delete Tasks**: Can delete any task in the system
-- 🔔 **Notifications**: Receives notifications when tasks are created by technicians
+- **View Tasks**: Can view all tasks in the system
+- **Create Tasks**: Cannot create tasks (only technicians can create)
+- **Update Tasks**: Can update any task in the system
+- **Update Users**: Can update any user profile
+- **Delete Tasks**: Can delete any task in the system
+- **Delete Users**: Can delete any user
+- **Notifications**: Receives notifications when tasks are created by technicians
 
-### Authentication Flow Example
-```bash
-# 1. Login
-curl -X POST http://localhost:3000/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email": "user@example.com", "password": "password123"}'
+### Security Features
+- **Password Hashing**: Bcrypt with 10 salt rounds
+- **Session Validation**: Server-side session store prevents token forgery
+- **Automatic Logout**: Sessions destroyed on logout
+- **Role-based Permissions**: Granular access control
+- **SQL Injection Prevention**: Parameterized queries
 
-# Response includes userId: 123
+## Architecture Choices
 
-# 2. Use authenticated endpoints
-curl -X GET http://localhost:3000/tasks \
-  -H "x-user-id: 123"
+### Technology Stack
+- **Runtime**: Node.js (vanilla, no frameworks)
+- **Database**: MySQL with connection pooling
+- **Authentication**: Session-based with in-memory store
+- **Password Security**: Bcrypt hashing
+- **Architecture Pattern**: Layered architecture (MVC + Services)
 
-# 3. Logout
-curl -X POST http://localhost:3000/auth/logout
-```
-
-### Error Handling
-  - Returns `401 Unauthorized` for technician role violations
-  - Returns `403 Forbidden` for access denied scenarios
-
-## Frontend Perspectives
-
-The API is designed to support these frontend views:
-
-### Board View
-- **Endpoint**: `GET /tasks?status=in_progress` or `GET /tasks?status=review`
-- **Purpose**: Kanban-style board showing active work
-
-### Backlog View
-- **Endpoint**: `GET /tasks?status=backlog`
-- **Purpose**: List of pending tasks awaiting assignment
-
-### Completed View
-- **Endpoint**: `GET /tasks?status=done`
-- **Purpose**: Archive of finished work
-
-### Task Detail View
-- **Endpoint**: `GET /tasks/:id`
-- **Purpose**: Individual task management and updates
-
-### Installation
-1. Clone the repository
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Set up environment variables in `.env`:
-   ```
-   PORT=3000
-   NODE_ENV=development
-   DB_HOST=localhost
-   DB_PORT=3306
-   DB_NAME=sh_db
-   DB_USER=root
-   DB_PASSWORD=password
-   ```
-4. Start the server:
-   ```bash
-   npm run dev
-   ```
-
-## Project Structure
-
+### Project Structure
 ```
 src/
 ├── controllers/           # HTTP request/response handling
+│   ├── authController.js
 │   ├── userController.js
-│   └── taskController.js
-├── middleware/           # Validation logic
+│   ├── taskController.js
+│   └── notificationController.js
+├── middleware/           # Validation and authentication
+│   ├── authMiddleware.js
+│   ├── sessionManager.js
 │   ├── userValidation.js
-│   └── taskValidation.js
-├── models/              # Database models
+│   ├── taskValidation.js
+│   └── notificationValidation.js
+├── models/              # Database operations
 │   ├── User.js
-│   └── Task.js
-├── routes/              # Route handling
+│   ├── Task.js
+│   └── Notification.js
+├── routes/              # Route definitions
+│   ├── authRoutes.js
 │   ├── userRoutes.js
-│   └── taskRoutes.js
+│   ├── taskRoutes.js
+│   └── notificationRoutes.js
 └── services/            # Business logic
     ├── userService.js
-    └── taskService.js
+    ├── taskService.js
+    └── notificationService.js
 config/
 └── database.js          # Database configuration
 ```
 
-## 🔍 Validation Architecture
+### Design Principles
+- **Separation of Concerns**: Each layer has a single responsibility
+- **DRY Principle**: Validation logic centralized in middleware
+- **Single Responsibility**: Models handle data, Services handle business logic
+- **Dependency Injection**: Services inject models, Controllers inject services
 
-The application uses **centralized validation** following the DRY principle:
+## Security Considerations
 
-- **Validation Middleware** (`src/middleware/*Validation.js`): All input validation logic
-- **Service Layer**: Contains only business logic (e.g., checking if email already exists)
-- **Routes**: Apply validation middleware before calling controllers
-- **Controllers**: Focus purely on HTTP handling, no validation logic
+### Implemented Security Measures
+- **Password Security**: Bcrypt hashing with 10 salt rounds
+- **Session Management**: Server-side session store prevents client-side tampering
+- **SQL Injection Prevention**: All database queries use parameterized statements
+- **Role-Based Access Control**: Granular permissions based on user roles
+- **Input Validation**: Comprehensive validation on all endpoints
+- **Authentication Required**: All sensitive endpoints require valid session tokens
+- **Automatic Session Cleanup**: Sessions destroyed on logout
 
-This ensures:
-- ✅ Single source of truth for validation rules
-- ✅ Consistent error messages across all endpoints
-- ✅ Easy maintenance and updates to validation logic
-- ✅ Clear separation of concerns
+### Security Limitations
+- In-memory sessions (not persistent across restarts)
+- No rate limiting or brute force protection
+- HTTP only (no HTTPS enforcement)
+- No session expiration
+- No CORS configuration
+- No request size limits
 
-### Next Steps
-- **Authentication System**: JWT-based user authentication
-- **API Documentation**: Swagger/OpenAPI specification
-- **Testing**: Comprehensive unit/integration test coverage
+### Production Recommendations
+- Persistent session storage (Redis/database)
+- JWT tokens with expiration
+- Rate limiting and request throttling
+- HTTPS enforcement
+- Secure secret management
+- Audit logging
+
+## Trade-offs Made Due to Time Constraints
+
+**Authentication**: Session-based with in-memory storage instead of JWT with Redis for faster implementation.
+
+**Testing**: Manual testing only instead of automated test suite due to time constraints.
+
+**Error Handling**: Basic error messages instead of structured error responses for simplicity.
+
+**Documentation**: README-based instead of interactive Swagger/OpenAPI documentation.
+
+**Framework**: Vanilla Node.js instead of Express.js to demonstrate core concepts.
+
+**Database Design**: JSON arrays for relationships instead of normalized junction tables for simpler implementation.
+
+**Notifications**: Basic system without real-time updates instead of WebSocket implementation.
+
+## Next Steps
+
+- Integration and unit testing
+- Swagger for API documentation
+- Docker

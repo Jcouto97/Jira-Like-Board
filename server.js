@@ -66,7 +66,7 @@ const requestHandler = async (req, res) => {
       handleNotFound(req, res);
     }
   } else if (path.startsWith('/users')) {
-    // Check authentication for user routes (except POST /users for registration)
+     // Check authentication for user routes (except POST /users for registration)
     if (!(method === 'post' && path === '/users')) {
       if (!validateToken(req, res)) return;
     }
@@ -82,8 +82,6 @@ const requestHandler = async (req, res) => {
       handleNotFound(req, res);
     }
   } else if (path.startsWith('/notifications')) {
-    // Check authentication for notification routes
-    if (!validateToken(req, res)) return;
     const routeHandled = await handleNotificationRoutes(req, res, method, path, parsedUrl);
     if (!routeHandled) {
       handleNotFound(req, res);

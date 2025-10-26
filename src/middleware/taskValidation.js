@@ -177,9 +177,43 @@ const validateTaskQueryParams = (req, res) => {
   return true;
 };
 
+const validateAndFilterUpdateFields = (updateData) => {
+  const allowedFields = ['title', 'description', 'priority', 'status', 'assignedTo'];
+  const filteredData = {};
+
+  Object.keys(updateData).forEach(key => {
+    if (allowedFields.includes(key) && updateData[key] !== undefined) {
+      if (key === 'title' || key === 'description') {
+        filteredData[key] = updateData[key] ? updateData[key].trim() : updateData[key];
+      } else {
+        filteredData[key] = updateData[key];
+      }
+    }
+  });
+
+  if (Object.keys(filteredData).length === 0) {
+    throw new Error('No valid fields to update');
+  }
+
+  return filteredData;
+};
+
+const validateAndFilterCreateFields = (taskData) => {
+  return {
+    title: taskData.title.trim(),
+    description: taskData.description ? taskData.description.trim() : null,
+    priority: taskData.priority || 'low',
+    status: taskData.status || 'backlog',
+    createdBy: taskData.createdBy,
+    assignedTo: taskData.assignedTo || taskData.createdBy
+  };
+};
+
 module.exports = {
   validateCreateTask,
   validateUpdateTask,
   validateTaskId,
-  validateTaskQueryParams
+  validateTaskQueryParams,
+  validateAndFilterUpdateFields,
+  validateAndFilterCreateFields
 };

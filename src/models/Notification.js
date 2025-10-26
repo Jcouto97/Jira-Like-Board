@@ -58,27 +58,26 @@ class Notification {
   }
 
   static async update(id, updateData) {
-    const allowedFields = ['title', 'description', 'status'];
     const fields = [];
     const values = [];
 
     // Build dynamic update query
     Object.keys(updateData).forEach(key => {
-      if (allowedFields.includes(key) && updateData[key] !== undefined) {
+      if (updateData[key] !== undefined) {
         fields.push(`${key} = ?`);
         values.push(updateData[key]);
       }
     });
 
     if (fields.length === 0) {
-      throw new Error('No valid fields to update');
+      return null;
     }
 
     values.push(id);
     const sql = `UPDATE notifications SET ${fields.join(', ')} WHERE id = ?`;
 
     const result = await query(sql, values);
-    
+
     if (result.rows.affectedRows === 0) {
       return null;
     }
@@ -100,28 +99,7 @@ class Notification {
     return await Notification.update(id, { status: 'read' });
   }
 
-  static async createTaskNotification(taskData, createdByUser) {
-    const title = `New task created: ${taskData.title}`;
-    const description = `A new task "${taskData.title}" has been created by ${createdByUser.name}`;
-    const targetUrl = `www.shchallenge.com/tasks/${taskData.id}`;
 
-    // Get all managers to notify
-    const managersResult = await query('SELECT id FROM users WHERE role = ?', ['manager']);
-    const managers = managersResult.rows; // MySQL returns { rows: [] } format
-
-    const notifications = [];
-    for (const manager of managers) {
-      const notification = await Notification.create({
-        title,
-        description,
-        userId: manager.id,
-        targetUrl
-      });
-      notifications.push(notification);
-    }
-
-    return notifications;
-  }
 
   toJSON() {
     return {

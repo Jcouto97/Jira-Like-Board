@@ -128,9 +128,43 @@ const validateUserQueryParams = (req, res) => {
   return true;
 };
 
+const validateAndFilterUpdateFields = (updateData) => {
+  const allowedFields = ['name', 'email', 'password', 'role'];
+  const filteredData = {};
+
+  Object.keys(updateData).forEach(key => {
+    if (allowedFields.includes(key) && updateData[key] !== undefined) {
+      if (key === 'name') {
+        filteredData[key] = updateData[key] ? updateData[key].trim() : updateData[key];
+      } else if (key === 'email') {
+        filteredData[key] = updateData[key] ? updateData[key].toLowerCase().trim() : updateData[key];
+      } else {
+        filteredData[key] = updateData[key];
+      }
+    }
+  });
+
+  if (Object.keys(filteredData).length === 0) {
+    throw new Error('No valid fields to update');
+  }
+
+  return filteredData;
+};
+
+const validateAndFilterCreateFields = (userData) => {
+  return {
+    name: userData.name.trim(),
+    email: userData.email.toLowerCase().trim(),
+    password: userData.password,
+    role: userData.role || 'technician'
+  };
+};
+
 module.exports = {
   validateCreateUser,
   validateUpdateUser,
   validateUserId,
-  validateUserQueryParams
+  validateUserQueryParams,
+  validateAndFilterUpdateFields,
+  validateAndFilterCreateFields
 };

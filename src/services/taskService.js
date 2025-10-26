@@ -1,6 +1,6 @@
 const Task = require('../models/Task');
 const UserService = require('./userService');
-const Notification = require('../models/Notification');
+const NotificationService = require('./notificationService');
 
 
 class TaskService {
@@ -70,7 +70,7 @@ class TaskService {
     // Create notifications for managers
     try {
       const createdByUser = await UserService.getUserById(createdBy);
-      await Notification.createTaskNotification(newTask, createdByUser);
+      await NotificationService.createTaskNotification(newTask, createdByUser);
     } catch (notificationError) {
       console.error('Error creating task notification:', notificationError);
       // Don't fail task creation if notification fails

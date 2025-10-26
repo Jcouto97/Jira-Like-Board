@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const { validateAndFilterUpdateFields, validateAndFilterCreateFields } = require('../middleware/userValidation');
 const { query } = require('../../config/database');
 
 class UserService {
@@ -11,13 +12,11 @@ class UserService {
       throw new Error('Email already exists');
     }
 
+    // Validate and filter create fields using validation middleware
+    const filteredData = validateAndFilterCreateFields({ name, email, password, role });
+
     // Create the user
-    const newUser = await User.create({
-      name: name.trim(),
-      email: email.toLowerCase().trim(),
-      password: password,
-      role: role || 'technician'
-    });
+    const newUser = await User.create(filteredData);
 
     return newUser;
   }
@@ -35,29 +34,39 @@ class UserService {
     return user;
   }
 
-  static async updateUser(id, updateData) {
+  static async updateUser(id, updateData, requestingUserId = null) {
     // Get current user
     const currentUser = await User.findById(id);
     if (!currentUser) {
       throw new Error('User not found');
     }
 
+    // Check permissions if requesting user ID is provided
+    if (requestingUserId) {
+      const requestingUser = await User.findById(requestingUserId);
+      if (!requestingUser) {
+        throw new Error('Requesting user not found');
+      }
+
+      // technician Can only update their own profile
+      if (requestingUser.role === 'technician' && parseInt(requestingUserId) !== parseInt(id)) {
+        throw new Error('Access denied. Technicians can only update their own profile.');
+      }
+    }
+
+    // Validate and filter allowed fields using validation middleware
+    const filteredData = validateAndFilterUpdateFields(updateData);
+
     // Check if email already exists (excluding current user)
-    if (updateData.email) {
-      const emailExists = await User.emailExists(updateData.email, id);
+    if (filteredData.email) {
+      const emailExists = await User.emailExists(filteredData.email, id);
       if (emailExists) {
         throw new Error('Email already exists');
       }
-      updateData.email = updateData.email.toLowerCase().trim();
-    }
-
-    // Trim name if provided
-    if (updateData.name) {
-      updateData.name = updateData.name.trim();
     }
 
     // Update the user
-    const updatedUser = await User.update(id, updateData);
+    const updatedUser = await User.update(id, filteredData);
     return updatedUser;
   }
 
@@ -84,8 +93,9 @@ class UserService {
   }
 
   static async authenticateUser(email, password) {
-    // Find user by email
-    const user = await User.findByEmail(email.toLowerCase().trim());
+    // Find user by email (normalize email)
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await User.findByEmail(normalizedEmail);
     if (!user) {
       throw new Error('Invalid email or password');
     }
